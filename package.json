@@ -1,0 +1,17 @@
+{
+  "name": "moodesktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tauri shell for Moodist (embedded static build)",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "web:install": "npm install --prefix moodist --ignore-scripts",
+    "web:build": "npm run build --prefix moodist"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
