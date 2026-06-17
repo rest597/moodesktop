@@ -1,0 +1,8 @@
+---
+import MiniPlayerLayout from '@/layouts/mini-player.astro';
+import { MenuBarPanel } from '@/components/menu-bar-panel';
+---
+
+<MiniPlayerLayout title="Moodist — Menu bar">
+  <MenuBarPanel client:only="react" />
+</MiniPlayerLayout>

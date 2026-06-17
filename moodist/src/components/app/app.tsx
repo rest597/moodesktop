@@ -7,6 +7,7 @@ import { useSoundStore } from '@/stores/sound';
 
 import { Container } from '@/components/container';
 import { StoreConsumer } from '@/components/store-consumer';
+import { MiniPlayerBridge } from '@/components/mini-player-bridge';
 import { Buttons } from '@/components/buttons';
 import { Categories } from '@/components/categories';
 import { SharedModal } from '@/components/modals/shared';
@@ -89,6 +90,7 @@ export function App() {
   return (
     <SnackbarProvider>
       <StoreConsumer>
+        <MiniPlayerBridge />
         <MediaControls />
         <Container>
           <div id="app" />

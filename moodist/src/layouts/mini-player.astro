@@ -1,0 +1,31 @@
+---
+import '@/styles/global.css';
+
+interface Props {
+  title?: string;
+}
+
+const title = Astro.props.title ?? 'Moodist';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="width=device-width" name="viewport" />
+    <meta content="#09090b" name="theme-color" />
+    <title>{title}</title>
+  </head>
+  <body class="mini-player-body">
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  .mini-player-body {
+    margin: 0;
+    min-height: 100vh;
+    background: transparent;
+    overflow: hidden;
+  }
+</style>

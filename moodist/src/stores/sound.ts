@@ -11,7 +11,7 @@ type SoundValue = {
   volume: number;
 };
 
-interface SoundStore {
+export interface SoundStore {
   getFavorites: () => Array<string>;
   history: Record<string, SoundValue> | null;
   isPlaying: boolean;

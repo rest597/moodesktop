@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-mini-player"
+description = "Allow menu bar mini player to invoke Rust commands."
+commands.allow = [
+  "mini_player_request_sync",
+  "mini_player_toggle_play",
+  "mini_player_restore_or_clear",
+  "mini_player_unselect",
+]
