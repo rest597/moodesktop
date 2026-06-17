@@ -87,29 +87,32 @@ So:
 
 ### `src-tauri/src/lib.rs`
 
-- Standard Tauri 2 bootstrap:
+- Tauri 2 bootstrap with **mini-player invoke commands** (see `commands.rs`).
+- **`on_window_event`**: when the user closes the **`main`** window, the close is intercepted (`CloseRequested` → `prevent_close`) and the window is **hidden** instead of destroyed, so the WebView (Howler playback + `MiniPlayerBridge`) keeps running in the background.
+- On **macOS**, `setup` registers the menu-bar tray and mini popover (`macos_menu_bar.rs`).
 
-```rust
-tauri::Builder::default()
-    .run(tauri::generate_context!())
-    .expect("error while running tauri application");
-```
+### `src-tauri/src/macos_menu_bar.rs` (macOS only)
 
-There are **no custom commands**, **no plugins**, and **no menu** in this baseline. `generate_context!()` pulls in compile-time configuration from `tauri.conf.json` and generated assets.
+- Tray icon: **left-click** toggles the mini player popover only. **Right-click** opens a menu: Open Moodist, Mini player…, Quit Moodist (`exit(0)`).
+- **Dock icon click** (when the main window is hidden): handled via `RunEvent::Reopen` in `lib.rs` — shows and focuses the main window.
+
+### `src-tauri/src/commands.rs`
+
+- Commands invoked from the mini webview; they emit events to the **`main`** webview.
+
+There are **no filesystem / shell plugins** in the baseline sense; capabilities add `allow-mini-player` for those commands.
 
 ### `src-tauri/Cargo.toml`
 
-- Depends on **`tauri` 2** with default feature set for a desktop app.
+- Depends on **`tauri` 2** with **`tray-icon`**, **`image-png`**, and **`macos-private-api`** (for the borderless mini window).
 - Build script uses **`tauri-build` 2** (`build.rs` only calls `tauri_build::build()`).
 
 ### `src-tauri/capabilities/default.json`
 
 Tauri 2 uses a **capabilities** system: each window gets a named capability with an explicit permission set. Here:
 
-- Window label **`main`** (matches the window entry in `tauri.conf.json`).
-- Permission **`core:default`** — baseline APIs Tauri expects for a normal app window.
-
-You have **not** enabled filesystem, shell, HTTP client, or other sensitive permissions. That keeps the attack surface small and matches the fact that the UI does not call into Rust yet.
+- Window labels **`main`** and **`mini`** (mini is created at runtime on macOS).
+- Permissions **`core:default`** and **`allow-mini-player`** — baseline plus mini-player invoke commands.
 
 ---
 
@@ -120,7 +123,7 @@ From `tauri.conf.json` (condensed meaning):
 - **`productName` / window `title`**: “Moodist” (what users see).
 - **`identifier`**: `com.moodesktop.app` — bundle ID style string for installers and OS integration.
 - **`version`**: Shell version (can diverge from Moodist’s own `package.json` version).
-- **Window `main`**: 1200×800, resizable; this is the only window.
+- **Window `main`**: 1200×800, resizable; this is the primary UI window. On **macOS**, a **`mini`** webview window is created at runtime for the menu-bar popover (not listed in `tauri.conf.json` windows).
 - **`withGlobalTauri`**: `false` — the frontend does not expose a global `window.__TAURI__` injection pattern; you would use the JS API package if you add integration later.
 - **`security.csp`**: `null` — no custom Content-Security-Policy string in config. For hardening a production desktop app you may later want a tight CSP; for local asset loading and third-party embeds (e.g. YouTube in Moodist) this can require careful tuning.
 

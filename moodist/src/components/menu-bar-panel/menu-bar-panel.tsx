@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BiPause, BiPlay, BiTrash, BiUndo } from 'react-icons/bi/index';
+import { BiPause, BiPlay, BiTrash, BiUndo, BiWindow } from 'react-icons/bi/index';
 
 import {
   MINI_PLAYER_FOCUSED,
+  MINI_PLAYER_MAIN_VISIBLE,
   MINI_PLAYER_STATE,
 } from '@/constants/mini-player';
 import { isTauriRuntime } from '@/lib/tauri-env';
@@ -20,6 +21,7 @@ const defaultState: MiniPlayerStatePayload = {
 
 export function MenuBarPanel() {
   const [state, setState] = useState<MiniPlayerStatePayload>(defaultState);
+  const [mainWindowVisible, setMainWindowVisible] = useState(false);
 
   const invokeCmd = useCallback((cmd: string, args?: Record<string, unknown>) => {
     if (!isTauriRuntime()) return;
@@ -41,6 +43,7 @@ export function MenuBarPanel() {
 
     let unlistenState: (() => void) | undefined;
     let unlistenFocus: (() => void) | undefined;
+    let unlistenMainVisible: (() => void) | undefined;
 
     void import('@tauri-apps/api/event').then(({ listen }) => {
       listen<MiniPlayerStatePayload>(MINI_PLAYER_STATE, e => {
@@ -54,11 +57,18 @@ export function MenuBarPanel() {
       }).then(fn => {
         unlistenFocus = fn;
       });
+
+      listen<boolean>(MINI_PLAYER_MAIN_VISIBLE, e => {
+        setMainWindowVisible(e.payload);
+      }).then(fn => {
+        unlistenMainVisible = fn;
+      });
     });
 
     return () => {
       unlistenState?.();
       unlistenFocus?.();
+      unlistenMainVisible?.();
     };
   }, [requestSync]);
 
@@ -74,6 +84,11 @@ export function MenuBarPanel() {
     invokeCmd('mini_player_unselect', { soundId: id });
   };
 
+  const onShowMainWindow = () => {
+    setMainWindowVisible(true);
+    invokeCmd('mini_player_show_main');
+  };
+
   const revertDisabled =
     state.noSelected && !state.hasHistory;
   const playDisabled = state.noSelected;
@@ -81,26 +96,38 @@ export function MenuBarPanel() {
   return (
     <div className={styles.root}>
       <div className={styles.row}>
-        <button
-          aria-label={state.isPlaying ? 'Pause' : 'Play'}
-          className={styles.iconBtn}
-          disabled={playDisabled}
-          type="button"
-          onClick={onTogglePlay}
-        >
-          {state.isPlaying ? <BiPause /> : <BiPlay />}
-        </button>
-        <button
-          aria-label={
-            state.hasHistory ? 'Restore previous selection' : 'Clear selection'
-          }
-          className={styles.iconBtn}
-          disabled={revertDisabled}
-          type="button"
-          onClick={onRestoreOrClear}
-        >
-          {state.hasHistory ? <BiUndo /> : <BiTrash />}
-        </button>
+        <div className={styles.rowControls}>
+          <button
+            aria-label={state.isPlaying ? 'Pause' : 'Play'}
+            className={styles.iconBtn}
+            disabled={playDisabled}
+            type="button"
+            onClick={onTogglePlay}
+          >
+            {state.isPlaying ? <BiPause /> : <BiPlay />}
+          </button>
+          <button
+            aria-label={
+              state.hasHistory ? 'Restore previous selection' : 'Clear selection'
+            }
+            className={styles.iconBtn}
+            disabled={revertDisabled}
+            type="button"
+            onClick={onRestoreOrClear}
+          >
+            {state.hasHistory ? <BiUndo /> : <BiTrash />}
+          </button>
+        </div>
+        {!mainWindowVisible && (
+          <button
+            aria-label="Show main window"
+            className={styles.iconBtn}
+            type="button"
+            onClick={onShowMainWindow}
+          >
+            <BiWindow />
+          </button>
+        )}
       </div>
       <div className={styles.scrollRow}>
         {state.selectedIds.length === 0 ? (

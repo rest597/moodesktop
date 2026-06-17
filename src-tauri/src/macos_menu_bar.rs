@@ -2,15 +2,40 @@
 
 use tauri::{
     image::Image,
+    menu::{MenuBuilder, MenuEvent},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Emitter, Manager, PhysicalPosition, Rect, TitleBarStyle, WebviewUrl, WebviewWindowBuilder,
-    WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Rect, TitleBarStyle, WebviewUrl,
+    WebviewWindowBuilder, WindowEvent,
 };
 
+const MAIN_LABEL: &str = "main";
 const MINI_LABEL: &str = "mini";
+
+const MINI_POPOVER_WIDTH: f64 = 240.0;
+const MINI_POPOVER_HEIGHT: f64 = 132.0;
+const MINI_POPOVER_WIDTH_I: i32 = MINI_POPOVER_WIDTH as i32;
+const MINI_POPOVER_HEIGHT_I: i32 = MINI_POPOVER_HEIGHT as i32;
+
+const MENU_OPEN_MAIN: &str = "moodist.tray.open_main";
+const MENU_MINI_PLAYER: &str = "moodist.tray.mini_player";
+const MENU_QUIT: &str = "moodist.tray.quit";
 
 /// Menu bar tray asset: black-on-transparent PNG (template) derived from Moodist taskbar artwork.
 const TRAY_ICON_PNG: &[u8] = include_bytes!("../icons/tray.png");
+
+fn show_main_window(app: &AppHandle) {
+    let _ = crate::commands::show_main_window(app);
+}
+
+fn handle_tray_menu_event(app: &AppHandle, event: &MenuEvent) {
+    if event.id() == MENU_OPEN_MAIN {
+        let _ = show_main_window(app);
+    } else if event.id() == MENU_MINI_PLAYER {
+        let _ = toggle_mini_popover(app, None);
+    } else if event.id() == MENU_QUIT {
+        app.exit(0);
+    }
+}
 
 fn mini_webview_url(app: &tauri::AppHandle) -> WebviewUrl {
     // `dev_url` stays set in tauri.conf.json even for release; only use it in dev builds.
@@ -118,17 +143,17 @@ fn position_top_right_fallback(app: &tauri::AppHandle, width: i32, height: i32) 
     clamp_popover_position(app, desired_x, desired_y, width, height)
 }
 
-fn ensure_mini_window(app: &tauri::AppHandle, anchor: Option<&Rect>) -> tauri::Result<tauri::WebviewWindow> {
-    const W: f64 = 300.0;
-    const H: f64 = 132.0;
-    const W_I: i32 = W as i32;
-    const H_I: i32 = H as i32;
+fn mini_popover_size() -> LogicalSize<f64> {
+    LogicalSize::new(MINI_POPOVER_WIDTH, MINI_POPOVER_HEIGHT)
+}
 
+fn ensure_mini_window(app: &tauri::AppHandle, anchor: Option<&Rect>) -> tauri::Result<tauri::WebviewWindow> {
     if let Some(w) = app.get_webview_window(MINI_LABEL) {
+        let _ = w.set_size(mini_popover_size());
         let position = if let Some(rect) = anchor {
-            position_from_tray_rect(app, rect, W_I, H_I)
+            position_from_tray_rect(app, rect, MINI_POPOVER_WIDTH_I, MINI_POPOVER_HEIGHT_I)
         } else {
-            position_top_right_fallback(app, W_I, H_I)
+            position_top_right_fallback(app, MINI_POPOVER_WIDTH_I, MINI_POPOVER_HEIGHT_I)
         };
         let _ = w.set_position(tauri::Position::Physical(position));
         return Ok(w);
@@ -137,9 +162,9 @@ fn ensure_mini_window(app: &tauri::AppHandle, anchor: Option<&Rect>) -> tauri::R
     let url = mini_webview_url(app);
     let mut builder = WebviewWindowBuilder::new(app, MINI_LABEL, url)
         .title("Moodist")
-        .inner_size(W, H)
-        .min_inner_size(W, H)
-        .max_inner_size(W, H)
+        .inner_size(MINI_POPOVER_WIDTH, MINI_POPOVER_HEIGHT)
+        .min_inner_size(MINI_POPOVER_WIDTH, MINI_POPOVER_HEIGHT)
+        .max_inner_size(MINI_POPOVER_WIDTH, MINI_POPOVER_HEIGHT)
         .resizable(false)
         .decorations(false)
         .transparent(true)
@@ -153,9 +178,9 @@ fn ensure_mini_window(app: &tauri::AppHandle, anchor: Option<&Rect>) -> tauri::R
     let mini = builder.build()?;
 
     let position = if let Some(rect) = anchor {
-        position_from_tray_rect(app, rect, W_I, H_I)
+        position_from_tray_rect(app, rect, MINI_POPOVER_WIDTH_I, MINI_POPOVER_HEIGHT_I)
     } else {
-        position_top_right_fallback(app, W_I, H_I)
+        position_top_right_fallback(app, MINI_POPOVER_WIDTH_I, MINI_POPOVER_HEIGHT_I)
     };
     let _ = mini.set_position(tauri::Position::Physical(position));
 
@@ -176,15 +201,16 @@ fn toggle_mini_popover(app: &tauri::AppHandle, tray_rect: Option<Rect>) -> tauri
             return Ok(());
         }
         let position = if let Some(ref rect) = tray_rect {
-            position_from_tray_rect(app, rect, 300, 132)
+            position_from_tray_rect(app, rect, MINI_POPOVER_WIDTH_I, MINI_POPOVER_HEIGHT_I)
         } else {
-            position_top_right_fallback(app, 300, 132)
+            position_top_right_fallback(app, MINI_POPOVER_WIDTH_I, MINI_POPOVER_HEIGHT_I)
         };
+        let _ = w.set_size(mini_popover_size());
         let _ = w.set_position(tauri::Position::Physical(position));
         w.show()?;
         w.set_focus()?;
         let _ = app.emit_to(MINI_LABEL, "mini-player:focused", ());
-        let _ = app.emit_to("main", "mini-player:request-sync", ());
+        let _ = app.emit_to(MAIN_LABEL, "mini-player:request-sync", ());
         return Ok(());
     }
 
@@ -192,19 +218,31 @@ fn toggle_mini_popover(app: &tauri::AppHandle, tray_rect: Option<Rect>) -> tauri
     mini.show()?;
     mini.set_focus()?;
     let _ = app.emit_to(MINI_LABEL, "mini-player:focused", ());
-    let _ = app.emit_to("main", "mini-player:request-sync", ());
+    let _ = app.emit_to(MAIN_LABEL, "mini-player:request-sync", ());
     Ok(())
 }
 
 pub fn setup_menu_bar(app: &tauri::AppHandle) -> tauri::Result<()> {
     let icon = Image::from_bytes(TRAY_ICON_PNG)?;
 
-    let app_handle = app.clone();
+    let tray_menu = MenuBuilder::new(app)
+        .text(MENU_OPEN_MAIN, "Open Moodist")
+        .text(MENU_MINI_PLAYER, "Mini player…")
+        .separator()
+        .text(MENU_QUIT, "Quit Moodist")
+        .build()?;
+
+    let app_for_click = app.clone();
+
     TrayIconBuilder::with_id("moodist-menu")
         .tooltip("Moodist")
         .icon(icon)
         .icon_as_template(true)
+        .menu(&tray_menu)
         .show_menu_on_left_click(false)
+        .on_menu_event(move |app_h, event| {
+            handle_tray_menu_event(app_h, &event);
+        })
         .on_tray_icon_event(move |_tray, event| {
             if let TrayIconEvent::Click {
                 button,
@@ -214,7 +252,7 @@ pub fn setup_menu_bar(app: &tauri::AppHandle) -> tauri::Result<()> {
             } = event
             {
                 if button == MouseButton::Left && button_state == MouseButtonState::Up {
-                    let _ = toggle_mini_popover(&app_handle, Some(rect));
+                    let _ = toggle_mini_popover(&app_for_click, Some(rect));
                 }
             }
         })

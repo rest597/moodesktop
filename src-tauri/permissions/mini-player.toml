@@ -6,4 +6,5 @@ commands.allow = [
   "mini_player_toggle_play",
   "mini_player_restore_or_clear",
   "mini_player_unselect",
+  "mini_player_show_main",
 ]
