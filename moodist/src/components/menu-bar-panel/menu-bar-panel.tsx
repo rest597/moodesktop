@@ -71,7 +71,7 @@ export function MenuBarPanel() {
   };
 
   const onRemoveSound = (id: string) => {
-    invokeCmd('mini_player_unselect', { sound_id: id });
+    invokeCmd('mini_player_unselect', { soundId: id });
   };
 
   const revertDisabled =
@@ -115,17 +115,7 @@ export function MenuBarPanel() {
                   aria-label={`Remove ${meta?.label ?? id}`}
                   className={styles.chip}
                   type="button"
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onRemoveSound(id);
-                    }
-                  }}
-                  onPointerDown={e => {
-                    if (e.button !== 0) return;
-                    e.preventDefault();
-                    onRemoveSound(id);
-                  }}
+                  onClick={() => onRemoveSound(id)}
                 >
                   <span className={styles.chipIcon}>{meta?.icon}</span>
                   <span className={styles.chipOverlay}>
